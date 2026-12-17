@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xiaodou</title>
+  <style>
+    :root {
+      --g-bg: #f8f9fa;
+      --g-surface: #ffffff;
+      --g-surface-variant: #f1f3f4;
+      --g-ink: #202124;
+      --g-ink-secondary: #5f6368;
+      --g-outline: #dadce0;
+      --g-outline-soft: #e8eaed;
+      --g-blue: #1a73e8;
+      --g-blue-ink: #1967d2;
+      --g-blue-soft: #e8f0fe;
+      --g-blue-mid: #8ab4f8;
+      --g-shadow-pill: 0 1px 3px rgba(60, 64, 67, 0.14), 0 6px 20px rgba(60, 64, 67, 0.08);
+      --g-shadow-dock: 0 2px 6px rgba(60, 64, 67, 0.14), 0 8px 24px rgba(60, 64, 67, 0.09);
+      --g-ease: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f8f9fa 68%, #f1f3f4 100%);
+      color: var(--g-ink);
+      font-family: "Google Sans", "Product Sans", "Roboto", "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: #d2e3fc;
+      color: #174ea6;
+    }
+
+    /* Architectural left / right edge magnetic snap rails (non-button spatial cues) */
+    .edge-rail {
+      position: fixed;
+      top: 46%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 152px;
+      pointer-events: none;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      transition: width 220ms var(--g-ease), opacity 220ms var(--g-ease);
+    }
+
+    .edge-rail--left {
+      left: 0;
+      justify-content: flex-start;
+    }
+
+    .edge-rail--right {
+      right: 0;
+      justify-content: flex-end;
+    }
+
+    .edge-rail__zone {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 200ms var(--g-ease), background-color 200ms var(--g-ease), border-color 200ms var(--g-ease);
+    }
+
+    .edge-rail--left .edge-rail__zone {
+      border-radius: 0 18px 18px 0;
+      border: 1.5px dashed var(--g-blue-mid);
+      border-left: 0;
+      background: rgba(232, 240, 254, 0.72);
+    }
+
+    .edge-rail--right .edge-rail__zone {
+      border-radius: 18px 0 0 18px;
+      border: 1.5px dashed var(--g-blue-mid);
+      border-right: 0;
+      background: rgba(232, 240, 254, 0.72);
+    }
+
+    .edge-rail__bar {
+      position: relative;
+      width: 4px;
+      height: 48px;
+      border-radius: 999px;
+      background: var(--g-outline);
+      transition: height 220ms var(--g-ease), width 220ms var(--g-ease), background-color 180ms var(--g-ease), box-shadow 200ms var(--g-ease);
+    }
+
+    .edge-rail--left .edge-rail__bar {
+      margin-left: 5px;
+    }
+
+    .edge-rail--right .edge-rail__bar {
+      margin-right: 5px;
+    }
+
+    .edge-rail__arrow {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      color: var(--g-ink-secondary);
+      opacity: 0.45;
+      transition: opacity 200ms var(--g-ease), color 200ms var(--g-ease), transform 220ms var(--g-ease);
+      flex-shrink: 0;
+    }
+
+    .edge-rail--left .edge-rail__arrow {
+      margin-left: 4px;
+    }
+
+    .edge-rail--right .edge-rail__arrow {
+      margin-right: 4px;
+      order: -1;
+    }
+
+    /* Dragging highlights both left & right edge snap targets */
+    body[data-dragging="true"] .edge-rail {
+      width: 54px;
+    }
+
+    body[data-dragging="true"] .edge-rail__zone {
+      opacity: 1;
+    }
+
+    body[data-dragging="true"] .edge-rail__bar {
+      height: 84px;
+      background: var(--g-blue-mid);
+    }
+
+    body[data-dragging="true"] .edge-rail__arrow {
+      opacity: 0.9;
+      color: var(--g-blue);
+    }
+
+    body[data-dragging="true"] .edge-rail--left .edge-rail__arrow {
+      transform: translateX(-2px);
+    }
+
+    body[data-dragging="true"] .edge-rail--right .edge-rail__arrow {
+      transform: translateX(2px);
+    }
+
+    /* Active snap preview lock */
+    body[data-dock-preview="left"] .edge-rail--left,
+    body[data-dock-preview="right"] .edge-rail--right {
+      width: 62px;
+    }
+
+    body[data-dock-preview="left"] .edge-rail--left .edge-rail__zone,
+    body[data-dock-preview="right"] .edge-rail--right .edge-rail__zone {
+      opacity: 1;
+      border-style: solid;
+      border-color: var(--g-blue);
+      background: rgba(26, 115, 232, 0.14);
+    }
+
+    body[data-dock-preview="left"] .edge-rail--left .edge-rail__bar,
+    body[data-dock-preview="right"] .edge-rail--right .edge-rail__bar {
+      width: 5px;
+      height: 112px;
+      background: var(--g-blue);
+      box-shadow: 0 0 0 4px rgba(26, 115, 232, 0.14);
+    }
+
+    body[data-dock-preview="left"] .edge-rail--left .edge-rail__arrow,
+    body[data-dock-preview="right"] .edge-rail--right .edge-rail__arrow {
+      opacity: 1;
+      color: var(--g-blue);
+    }
+
+    /* Docked calm indicator */
+    body[data-docked="left"] .edge-rail--left .edge-rail__bar,
+    body[data-docked="right"] .edge-rail--right .edge-rail__bar {
+      height: 92px;
+      background: var(--g-blue);
+    }
+
+    body[data-docked="left"] .edge-rail--left .edge-rail__arrow,
+    body[data-docked="right"] .edge-rail--right .edge-rail__arrow {
+      opacity: 0;
+    }
+
+    /* Mid-screen Google Search / Gemini standing pill */
+    .stage-center {
+      position: fixed;
+      left: 50%;
+      top: clamp(248px, 47vh, 450px);
+      transform: translateX(-50%);
+      width: min(580px, calc(100vw - 128px));
+      z-index: 6;
+    }
+
+    .composer-pill {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      height: 56px;
+      padding: 0 18px 0 20px;
+      border-radius: 28px;
+      background: var(--g-surface);
+      border: 1px solid var(--g-outline-soft);
+      box-shadow: var(--g-shadow-pill);
+      transition: box-shadow 200ms var(--g-ease), border-color 200ms var(--g-ease), transform 200ms var(--g-ease);
+    }
+
+    .composer-pill:focus-within {
+      border-color: rgba(26, 115, 232, 0.36);
+      box-shadow: 0 2px 6px rgba(60, 64, 67, 0.16), 0 10px 28px rgba(26, 115, 232, 0.11);
+    }
+
+    /* Top-edge perch landing shelf (spatial standing cue) */
+    .perch-shelf {
+      position: absolute;
+      left: 50%;
+      top: -1px;
+      transform: translateX(-50%);
+      width: 128px;
+      height: 16px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: width 240ms var(--g-ease);
+    }
+
+    .perch-shelf__chevron {
+      position: absolute;
+      top: -16px;
+      width: 14px;
+      height: 14px;
+      color: var(--g-ink-secondary);
+      opacity: 0.42;
+      transition: opacity 200ms var(--g-ease), color 200ms var(--g-ease), transform 220ms var(--g-ease);
+    }
+
+    .perch-shelf__rail {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--g-outline);
+      transition: background-color 200ms var(--g-ease), box-shadow 220ms var(--g-ease), height 200ms var(--g-ease);
+    }
+
+    .perch-shelf__rail::before,
+    .perch-shelf__rail::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      width: 2px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--g-blue-mid);
+      opacity: 0;
+      transition: opacity 200ms var(--g-ease), background-color 200ms var(--g-ease);
+    }
+
+    .perch-shelf__rail::before {
+      left: 0;
+    }
+
+    .perch-shelf__rail::after {
+      right: 0;
+    }
+
+    @keyframes shelfBreath {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    body[data-perched="false"][data-dragging="false"] .perch-shelf__rail {
+      animation: shelfBreath 3.2s ease-in-out infinite;
+    }
+
+    body[data-dragging="true"] .perch-shelf {
+      width: min(360px, 72%);
+    }
+
+    body[data-dragging="true"] .perch-shelf__rail {
+      background: var(--g-blue-mid);
+      box-shadow: 0 -4px 14px rgba(26, 115, 232, 0.16);
+    }
+
+    body[data-dragging="true"] .perch-shelf__rail::before,
+    body[data-dragging="true"] .perch-shelf__rail::after {
+      opacity: 1;
+    }
+
+    body[data-dragging="true"] .perch-shelf__chevron {
+      opacity: 0.9;
+      color: var(--g-blue);
+      transform: translateY(2px);
+    }
+
+    body[data-perch-preview="true"] .composer-pill {
+      border-color: rgba(26, 115, 232, 0.55);
+      box-shadow: 0 4px 14px rgba(26, 115, 232, 0.16), 0 0 0 4px rgba(26, 115, 232, 0.10);
+    }
+
+    body[data-perch-preview="true"] .perch-shelf {
+      width: min(390px, 78%);
+    }
+
+    body[data-perch-preview="true"] .perch-shelf__rail {
+      height: 5px;
+      background: var(--g-blue);
+      box-shadow: 0 0 0 4px rgba(26, 115, 232, 0.16);
+    }
+
+    body[data-perch-preview="true"] .perch-shelf__rail::before,
+    body[data-perch-preview="true"] .perch-shelf__rail::after {
+      opacity: 1;
+      background: var(--g-blue);
+    }
+
+    body[data-perched="true"] .perch-shelf {
+      width: 148px;
+    }
+
+    body[data-perched="true"] .perch-shelf__rail {
+      background: var(--g-blue);
+    }
+
+    body[data-perched="true"] .perch-shelf__chevron {
+      opacity: 0;
+    }
+
+    .g-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .composer-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--g-ink);
+      caret-color: var(--g-blue);
+      font: 400 15px/1.4 "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+    }
+
+    .composer-input::placeholder {
+      color: var(--g-ink-secondary);
+      opacity: 0.78;
+    }
+
+    .composer-pill:focus-visible,
+    .composer-input:focus-visible {
+      outline: none;
+    }
+
+    .enter-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--g-surface-variant);
+      color: var(--g-ink-secondary);
+      font: 500 12px/1 sans-serif;
+      flex-shrink: 0;
+      transition: background-color 160ms var(--g-ease), color 160ms var(--g-ease);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .composer-pill[data-has-text="true"] .enter-chip {
+      background: var(--g-blue-soft);
+      color: var(--g-blue-ink);
+    }
+
+    /* Modular 3-island bottom-only Google Material 3 dock */
+    .dock-shell {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 2147483500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .dock-island {
+      display: inline-flex;
+      align-items: center;
+      height: 46px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--g-outline-soft);
+      box-shadow: var(--g-shadow-dock);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+
+    .dock-island--spatial {
+      padding: 4px;
+    }
+
+    .segmented-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 36px;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--g-surface-variant);
+    }
+
+    .dock-island--actions {
+      gap: 3px;
+      padding: 5px 6px;
+    }
+
+    .dock-island--utils {
+      gap: 2px;
+      padding: 5px;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      margin: 0 3px;
+      background: var(--g-outline-soft);
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--g-ink-secondary);
+      font: 500 13px/1 "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 150ms var(--g-ease), color 150ms var(--g-ease), box-shadow 160ms var(--g-ease), transform 120ms var(--g-ease);
+    }
+
+    .dock-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn:hover {
+      background: var(--g-surface-variant);
+      color: var(--g-ink);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.97);
+    }
+
+    .dock-btn:focus-visible {
+      outline: 2px solid var(--g-blue);
+      outline-offset: 2px;
+    }
+
+    .dock-btn[aria-pressed="true"] {
+      background: var(--g-blue-soft);
+      color: var(--g-blue-ink);
+    }
+
+    /* Segmented thumb inside placement island */
+    .dock-btn--seg {
+      height: 32px;
+      padding: 0 10px;
+      color: var(--g-ink-secondary);
+    }
+
+    .dock-btn--seg:hover {
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--g-ink);
+    }
+
+    .dock-btn--seg[aria-pressed="true"] {
+      background: var(--g-surface);
+      color: var(--g-blue-ink);
+      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.16), 0 1px 2px rgba(60, 64, 67, 0.08);
+    }
+
+    .dock-btn--icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+    }
+
+    /* Categorized "more" trigger + upward popover */
+    .dock-btn--more {
+      padding: 0 10px 0 11px;
+    }
+
+    .dock-btn--more[aria-expanded="true"] {
+      background: var(--g-surface-variant);
+      color: var(--g-ink);
+    }
+
+    .dock-btn--more[data-secondary-active="true"] {
+      background: var(--g-blue-soft);
+      color: var(--g-blue-ink);
+    }
+
+    .more-dot {
+      display: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--g-blue);
+      flex-shrink: 0;
+    }
+
+    .dock-btn--more[data-secondary-active="true"] .more-dot {
+      display: inline-block;
+    }
+
+    .more-chevron {
+      width: 14px !important;
+      height: 14px !important;
+      opacity: 0.72;
+      transition: transform 180ms var(--g-ease);
+    }
+
+    .dock-btn--more[aria-expanded="true"] .more-chevron {
+      transform: rotate(180deg);
+    }
+
+    .action-popover {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 12px);
+      width: min(352px, calc(100vw - 24px));
+      padding: 14px 16px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--g-outline-soft);
+      box-shadow: 0 4px 12px rgba(60, 64, 67, 0.14), 0 12px 32px rgba(60, 64, 67, 0.11);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transform: translateX(-50%) translateY(6px) scale(0.98);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 160ms var(--g-ease), transform 180ms var(--g-ease), visibility 0s linear 180ms;
+      z-index: 2147483501;
+    }
+
+    .action-popover.is-open {
+      transform: translateX(-50%) translateY(0) scale(1);
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 160ms var(--g-ease), transform 180ms var(--g-ease), visibility 0s linear 0s;
+    }
+
+    .pop-section + .pop-section {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--g-outline-soft);
+    }
+
+    .pop-label {
+      margin: 0 0 8px 2px;
+      font: 500 11px/1.2 "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      color: var(--g-ink-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .pop-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pop-pill {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--g-outline-soft);
+      border-radius: 999px;
+      background: var(--g-surface);
+      color: var(--g-ink);
+      font: 500 13px/1 "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 140ms var(--g-ease), border-color 140ms var(--g-ease), color 140ms var(--g-ease), transform 110ms var(--g-ease);
+    }
+
+    .pop-pill svg {
+      width: 15px;
+      height: 15px;
+      color: var(--g-ink-secondary);
+      flex-shrink: 0;
+      transition: color 140ms var(--g-ease);
+    }
+
+    .pop-pill:hover {
+      background: var(--g-surface-variant);
+      border-color: var(--g-outline);
+    }
+
+    .pop-pill:active {
+      transform: scale(0.97);
+    }
+
+    .pop-pill:focus-visible {
+      outline: 2px solid var(--g-blue);
+      outline-offset: 2px;
+    }
+
+    .pop-pill[aria-pressed="true"] {
+      background: var(--g-blue-soft);
+      border-color: rgba(26, 115, 232, 0.35);
+      color: var(--g-blue-ink);
+    }
+
+    .pop-pill[aria-pressed="true"] svg {
+      color: var(--g-blue-ink);
+    }
+
+    .pop-pill--mode .mode-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--g-outline);
+      margin-left: 1px;
+      transition: background-color 140ms var(--g-ease);
+    }
+
+    .pop-pill--mode[aria-pressed="true"] .mode-dot {
+      background: var(--g-blue);
+    }
+
+    @media (max-width: 760px) {
+      .stage-center {
+        width: calc(100vw - 88px);
+        top: clamp(206px, 43vh, 370px);
+      }
+      .dock-shell {
+        bottom: 14px;
+        width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        row-gap: 8px;
+        column-gap: 8px;
+      }
+      .dock-island {
+        height: 42px;
+        padding: 4px;
+      }
+      .dock-island--actions {
+        order: 1;
+        padding: 4px 5px;
+        gap: 2px;
+      }
+      .dock-island--spatial {
+        order: 2;
+        padding: 3px;
+      }
+      .dock-island--utils {
+        order: 3;
+        padding: 4px;
+      }
+      .segmented-track {
+        height: 34px;
+      }
+      .dock-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 12px;
+        gap: 4px;
+      }
+      .dock-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+      .dock-btn--seg {
+        height: 30px;
+        padding: 0 8px;
+      }
+      .dock-btn--more {
+        padding: 0 8px 0 9px;
+      }
+      .dock-btn--icon {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+      }
+      .action-popover {
+        bottom: calc(100% + 10px);
+        padding: 12px 14px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-dragging="false" data-docked="" data-dock-preview="" data-perched="false" data-perch-preview="false">
+
+  <!-- Left viewport magnetic snap guide -->
+  <div class="edge-rail edge-rail--left" aria-hidden="true">
+    <div class="edge-rail__zone"></div>
+    <div class="edge-rail__bar"></div>
+    <svg class="edge-rail__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  </div>
+
+  <!-- Right viewport magnetic snap guide -->
+  <div class="edge-rail edge-rail--right" aria-hidden="true">
+    <div class="edge-rail__zone"></div>
+    <svg class="edge-rail__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+    <div class="edge-rail__bar"></div>
+  </div>
+
+  <!-- Mid-screen Google Search / Gemini standing platform (zero buttons inside) -->
+  <main class="stage-center">
+    <div class="composer-pill" data-composer-card data-has-text="false">
+      <div class="perch-shelf" aria-hidden="true">
+        <svg class="perch-shelf__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+        <div class="perch-shelf__rail"></div>
+      </div>
+
+      <span class="g-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <circle cx="6.5" cy="8.5" r="2.2" fill="#4285F4" />
+          <circle cx="12.5" cy="6.5" r="1.8" fill="#EA4335" />
+          <circle cx="17.5" cy="11" r="1.6" fill="#FBBC05" />
+          <circle cx="11.5" cy="15.5" r="3" fill="#34A853" />
+        </svg>
+      </span>
+
+      <input
+        id="composerInput"
+        class="composer-input"
+        type="text"
+        autocomplete="off"
+        placeholder="说点什么…"
+        aria-label="发送消息给小豆"
+      />
+
+      <kbd class="enter-chip" aria-hidden="true">↵</kbd>
+    </div>
+  </main>
+
+  <!-- Bottom-only modular 3-island Google control dock -->
+  <nav class="dock-shell" aria-label="控制栏">
+    <!-- Island 1: Spatial Placement Segmented Control -->
+    <div class="dock-island dock-island--spatial" role="group" aria-label="停靠位置">
+      <div class="segmented-track">
+        <button type="button" class="dock-btn dock-btn--seg" data-pos="left" aria-pressed="false" title="左侧吸附">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="5" x2="4" y2="19"/><polyline points="13 8 9 12 13 16"/><line x1="9" y1="12" x2="20" y2="12"/></svg>
+          <span>左吸附</span>
+        </button>
+        <button type="button" class="dock-btn dock-btn--seg" data-pos="center" aria-pressed="false" title="屏幕中站立">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.2"/><path d="M9 15v-3a3 3 0 0 1 6 0v3"/><line x1="4" y1="19" x2="20" y2="19"/></svg>
+          <span>居中站</span>
+        </button>
+        <button type="button" class="dock-btn dock-btn--seg" data-pos="right" aria-pressed="false" title="右侧吸附">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="20" y1="5" x2="20" y2="19"/><polyline points="11 8 15 12 11 16"/><line x1="4" y1="12" x2="15" y2="12"/></svg>
+          <span>右吸附</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Island 2: Primary Quick Actions + Categorized More Trigger -->
+    <div class="dock-island dock-island--actions" role="group" aria-label="快捷互动">
+      <button type="button" class="dock-btn" data-action="wave" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        <span>挥手</span>
+      </button>
+      <button type="button" class="dock-btn" data-action="talk" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/></svg>
+        <span>说话</span>
+      </button>
+      <button type="button" class="dock-btn" data-action="love" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-9-9.1A5.2 5.2 0 0 1 12 7a5.2 5.2 0 0 1 9 4.4c-2 4.6-9 9.1-9 9.1z"/></svg>
+        <span>比心</span>
+      </button>
+      <button type="button" class="dock-btn" data-action="jump" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+        <span>跳跃</span>
+      </button>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button
+        type="button"
+        id="moreBtn"
+        class="dock-btn dock-btn--more"
+        aria-expanded="false"
+        aria-controls="actionPopover"
+        aria-haspopup="true"
+        data-secondary-active="false"
+      >
+        <span class="more-dot" aria-hidden="true"></span>
+        <svg class="more-grid-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span id="moreBtnLabel">更多</span>
+        <svg class="more-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+    </div>
+
+    <!-- Island 3: Utilities -->
+    <div class="dock-island dock-island--utils" role="group" aria-label="设置">
+      <button type="button" id="soundBtn" class="dock-btn dock-btn--icon" aria-pressed="false" aria-label="音效开关" title="音效开关">
+        <svg id="soundIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+        <svg id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+      </button>
+      <button type="button" id="resetBtn" class="dock-btn dock-btn--icon" aria-label="回到地面" title="回到地面">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+      </button>
+    </div>
+
+    <!-- Upward Categorized Action Popover -->
+    <div id="actionPopover" class="action-popover" role="region" aria-label="全部互动" hidden>
+      <div class="pop-section">
+        <div class="pop-label">表情</div>
+        <div class="pop-grid">
+          <button type="button" class="pop-pill" data-action="wave" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+            <span>挥手</span>
+          </button>
+          <button type="button" class="pop-pill" data-action="talk" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/></svg>
+            <span>说话</span>
+          </button>
+          <button type="button" class="pop-pill" data-action="love" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-9-9.1A5.2 5.2 0 0 1 12 7a5.2 5.2 0 0 1 9 4.4c-2 4.6-9 9.1-9 9.1z"/></svg>
+            <span>比心</span>
+          </button>
+          <button type="button" class="pop-pill" data-action="success" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.3 4.8 5.2.8-3.8 3.7.9 5.2L12 15l-4.6 2.5.9-5.2L4.5 8.6l5.2-.8z"/></svg>
+            <span>欢呼</span>
+          </button>
+          <button type="button" class="pop-pill" data-action="think" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.5a2.8 2.8 0 0 1 5.4.9c0 1.8-2.6 2.3-2.6 3.6"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg>
+            <span>思考</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">运动</div>
+        <div class="pop-grid">
+          <button type="button" class="pop-pill" data-action="walk" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M13 8.5v5l-3 6"/><path d="M10.5 11.5 15 14l2.5 5.5"/><path d="M9 12.5 7 15"/></svg>
+            <span>散步</span>
+          </button>
+          <button type="button" class="pop-pill" data-action="jump" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+            <span>跳跃</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pop-section">
+        <div class="pop-label">状态</div>
+        <div class="pop-grid">
+          <button type="button" class="pop-pill pop-pill--mode" data-action="work" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+            <span>办公</span>
+            <span class="mode-dot" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="pop-pill pop-pill--mode" data-action="sleep" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+            <span>睡觉</span>
+            <span class="mode-dot" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <script src="./dist/xiaodou-pet.js"></script>
+  <script>
+    (function () {
+      var actionBtns = document.querySelectorAll('[data-action]');
+      var posBtns = document.querySelectorAll('[data-pos]');
+      var moreBtn = document.getElementById('moreBtn');
+      var moreBtnLabel = document.getElementById('moreBtnLabel');
+      var actionPopover = document.getElementById('actionPopover');
+      var soundBtn = document.getElementById('soundBtn');
+      var soundIconOff = document.getElementById('soundIconOff');
+      var soundIconOn = document.getElementById('soundIconOn');
+      var resetBtn = document.getElementById('resetBtn');
+      var composerCard = document.querySelector('[data-composer-card]');
+      var composerInput = document.getElementById('composerInput');
+      var comboCount = 0;
+      var comboTimer = 0;
+      var popoverOpen = false;
+      var SECONDARY_LABELS = {
+        success: '欢呼',
+        think: '思考',
+        walk: '散步',
+        work: '办公',
+        sleep: '睡觉',
+      };
+
+      function openPopover() {
+        if (popoverOpen) return;
+        popoverOpen = true;
+        actionPopover.hidden = false;
+        requestAnimationFrame(function () {
+          actionPopover.classList.add('is-open');
+        });
+        moreBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      function closePopover() {
+        if (!popoverOpen) return;
+        popoverOpen = false;
+        actionPopover.classList.remove('is-open');
+        moreBtn.setAttribute('aria-expanded', 'false');
+        setTimeout(function () {
+          if (!popoverOpen) actionPopover.hidden = true;
+        }, 190);
+      }
+
+      function normalizeAction(active) {
+        if (!active) return 'idle';
+        if (active.indexOf('walk-') === 0 || active.indexOf('turn-') === 0 || active.indexOf('return-') === 0) return 'walk';
+        if (active === 'work-out') return 'work';
+        if (active === 'wake') return 'sleep';
+        return active;
+      }
+
+      function syncUiFromState(state) {
+        if (!state) return;
+        document.body.dataset.dragging = state.dragging ? 'true' : 'false';
+        document.body.dataset.docked = state.docked || '';
+        document.body.dataset.dockPreview = state.dockPreviewEdge || '';
+        document.body.dataset.perched = state.perched ? 'true' : 'false';
+        document.body.dataset.perchPreview = state.perchPreview ? 'true' : 'false';
+
+        var active = normalizeAction(state.active);
+        for (var i = 0; i < actionBtns.length; i++) {
+          var b = actionBtns[i];
+          b.setAttribute('aria-pressed', b.dataset.action === active ? 'true' : 'false');
+        }
+        var secondaryLabel = SECONDARY_LABELS[active] || '';
+        moreBtn.dataset.secondaryActive = secondaryLabel ? 'true' : 'false';
+        moreBtnLabel.textContent = secondaryLabel || '更多';
+
+        for (var j = 0; j < posBtns.length; j++) {
+          var p = posBtns[j];
+          var key = p.dataset.pos;
+          var pressed = (key === 'left' && state.docked === 'left') ||
+                        (key === 'right' && state.docked === 'right') ||
+                        (key === 'center' && !!state.perched);
+          p.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        }
+      }
+
+      function computeBottomOffset() {
+        if (window.innerWidth <= 760) return 128;
+        return window.innerHeight <= 680 ? 84 : 92;
+      }
+
+      var qs = typeof URLSearchParams === 'function' ? new URLSearchParams(window.location.search) : null;
+      var hoverParam = qs ? qs.get('hoverBar') : null;
+      var themeParam = qs ? qs.get('theme') : null;
+      var isDarkDemo = themeParam === 'dark';
+      if (isDarkDemo) {
+        document.documentElement.style.background = '#181a1f';
+        document.body.style.background = '#181a1f';
+      }
+      var pet = window.XiaodouPet.createXiaodouPet({
+        scale: 0.58,
+        groundMode: 'bottom',
+        bottomOffset: computeBottomOffset(),
+        initialX: 'center',
+        sound: false,
+        autoRoam: true,
+        showHoverBar: hoverParam === 'sides' || hoverParam === 'bottom',
+        hoverBarLayout: hoverParam === 'sides' ? 'sides' : 'bottom',
+        theme: isDarkDemo ? 'dark' : 'light',
+        lang: 'zh',
+        keyboardControls: true,
+        dockTargetSelector: '[data-composer-card]',
+        edgeSnap: true,
+        onStateChange: syncUiFromState,
+      });
+
+      window.pet = pet;
+
+      requestAnimationFrame(function () {
+        if (pet && pet.mounted) pet.perch(0.5);
+      });
+
+      window.addEventListener('resize', function () {
+        var nextOffset = computeBottomOffset();
+        if (pet && pet.options.bottomOffset !== nextOffset) {
+          pet.setOptions({ bottomOffset: nextOffset });
+        }
+      });
+
+      moreBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (popoverOpen) closePopover();
+        else openPopover();
+      });
+
+      document.addEventListener('pointerdown', function (e) {
+        if (!popoverOpen) return;
+        if (actionPopover.contains(e.target) || moreBtn.contains(e.target)) return;
+        closePopover();
+      });
+
+      window.addEventListener('keydown', function (e) {
+        if (popoverOpen && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          closePopover();
+          moreBtn.focus();
+        }
+      }, true);
+
+      for (var i = 0; i < actionBtns.length; i++) {
+        actionBtns[i].addEventListener('click', function () {
+          var key = this.dataset.action;
+          var fromPopover = actionPopover.contains(this);
+          if (key === 'talk') pet.say();
+          else pet.play(key);
+          if (fromPopover) closePopover();
+        });
+      }
+
+      for (var j = 0; j < posBtns.length; j++) {
+        posBtns[j].addEventListener('click', function () {
+          var key = this.dataset.pos;
+          var st = pet.getState();
+          if (key === 'left') {
+            if (st.docked === 'left') pet.undock();
+            else pet.dock('left');
+          } else if (key === 'right') {
+            if (st.docked === 'right') pet.undock();
+            else pet.dock('right');
+          } else if (key === 'center') {
+            pet.perch(0.5);
+          }
+        });
+      }
+
+      soundBtn.addEventListener('click', function () {
+        var next = !pet.options.sound;
+        pet.setOptions({ sound: next });
+        soundBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        soundIconOff.style.display = next ? 'none' : '';
+        soundIconOn.style.display = next ? '' : 'none';
+      });
+
+      resetBtn.addEventListener('click', function () {
+        pet.resetPosition();
+      });
+
+      composerInput.addEventListener('input', function () {
+        var hasText = composerInput.value.trim().length > 0;
+        composerCard.dataset.hasText = hasText ? 'true' : 'false';
+        comboCount += 1;
+        clearTimeout(comboTimer);
+        comboTimer = setTimeout(function () { comboCount = 0; }, 1600);
+        pet.reactTyping(comboCount);
+      });
+
+      composerInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var text = composerInput.value.trim();
+          composerInput.value = '';
+          composerCard.dataset.hasText = 'false';
+          comboCount = 0;
+          if (text) {
+            pet.say(text);
+          } else {
+            pet.reactSend();
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

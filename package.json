@@ -1,0 +1,51 @@
+{
+  "name": "xiaodou-pet",
+  "version": "1.0.0",
+  "description": "Universal interactive Xiaodou desktop pet overlay for any web page or plugin (WebGL 2.5D gaze + WebCodecs GPU Slab, zero runtime dependencies).",
+  "keywords": [
+    "xiaodou",
+    "desktop-pet",
+    "mascot",
+    "webcodecs",
+    "webgl",
+    "companion",
+    "overlay"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moon-ai-kingdom/xiaodou-pet.git"
+  },
+  "homepage": "https://github.com/moon-ai-kingdom/xiaodou-pet#readme",
+  "bugs": {
+    "url": "https://github.com/moon-ai-kingdom/xiaodou-pet/issues"
+  },
+  "main": "./dist/xiaodou-pet.js",
+  "module": "./dist/xiaodou-pet.mjs",
+  "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "./dist/xiaodou-pet.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/xiaodou-pet.mjs",
+      "require": "./dist/xiaodou-pet.js",
+      "default": "./dist/xiaodou-pet.mjs"
+    },
+    "./umd": "./dist/xiaodou-pet.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
